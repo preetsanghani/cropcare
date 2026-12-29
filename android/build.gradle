@@ -1,0 +1,54 @@
+
+try {
+    def pe = Class.forName("java.lang.ProcessEnvironment")
+    def f1 = pe.getDeclaredField("theEnvironment")
+    f1.setAccessible(true)
+    f1.get(null).remove("ANDROID_PREFS_ROOT")
+    def f2 = pe.getDeclaredField("theCaseInsensitiveEnvironment")
+    f2.setAccessible(true)
+    f2.get(null).remove("ANDROID_PREFS_ROOT")
+} catch (ignored) {}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+subprojects {
+    afterEvaluate { p ->
+        if (p.hasProperty("android")) {
+            p.android {
+                compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_17
+                    targetCompatibility JavaVersion.VERSION_17
+                }
+                if (p.android.hasProperty("kotlinOptions")) {
+                    p.android.kotlinOptions {
+                        jvmTarget = "17"
+                    }
+                }
+            }
+        }
+        p.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+            kotlinOptions {
+                jvmTarget = "17"
+            }
+        }
+    }
+}
+
+rootProject.buildDir = "../build"
+
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}

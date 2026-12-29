@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "62146184929",
+    "firebase_url": "https://cropcare-44b4c-default-rtdb.firebaseio.com",
+    "project_id": "cropcare-44b4c",
+    "storage_bucket": "cropcare-44b4c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:62146184929:android:4914060cb55fd59eeb59a0",
+        "android_client_info": {
+          "package_name": "com.example.formui"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDEge73xihw83Df2gtsr2qqvl8FL0-oPzk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
