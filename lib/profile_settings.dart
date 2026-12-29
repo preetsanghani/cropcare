@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileSettingsPage extends StatefulWidget {
@@ -25,30 +25,33 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
     loadProfile();
   }
 
+  DatabaseReference? userRef; // login vala user no record
+
   Future<void> loadProfile() async {
     final prefs = await SharedPreferences.getInstance();
+    final email = prefs.getString('email') ?? '';
+    final users = await FirebaseDatabase.instance.ref('registeration').get();
 
-    nameController.text = prefs.getString('admin_name') ?? 'Admin';
-    emailController.text =
-        prefs.getString('admin_email') ?? 'admin@cropcare.com';
-    phoneController.text = prefs.getString('admin_phone') ?? '';
-
-    if (mounted) {
-      setState(() {
-        isLoading = false;
-      });
+    for (final user in users.children) {
+      final data = user.value as Map;
+      if ('${data['email']}'.toLowerCase() == email) {
+        userRef = user.ref;
+        nameController.text = '${data['name']}';
+        emailController.text = '${data['email']}';
+        phoneController.text = '${data['phone'] ?? ''}';
+      }
     }
+    if (mounted) setState(() => isLoading = false);
   }
 
   Future<void> saveProfile() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || userRef == null) return;
 
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setString('admin_name', nameController.text.trim());
-    await prefs.setString('admin_email', emailController.text.trim());
-    await prefs.setString('admin_phone', phoneController.text.trim());
-
+    // Email login mate che, etle badalta nathi
+    await userRef!.update({
+      'name': nameController.text.trim(),
+      'phone': phoneController.text.trim(),
+    });
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -64,6 +67,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
     required IconData icon,
     required TextEditingController controller,
     TextInputType keyboardType = TextInputType.text,
+    bool readOnly = false,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,6 +82,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
+          readOnly: readOnly,
           keyboardType: keyboardType,
           decoration: InputDecoration(
             prefixIcon: Icon(icon, color: Colors.green.shade700),
@@ -170,6 +175,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
                 icon: Icons.email_outlined,
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
+                readOnly: true,
               ),
 
               const SizedBox(height: 18),
