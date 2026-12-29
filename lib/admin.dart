@@ -9,6 +9,8 @@ import 'notification_settings.dart';
 import 'help_support.dart';
 import 'about_cropcare.dart';
 import 'logout.dart';
+import 'records.dart';
+import 'complaints.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 class aedminpage extends StatefulWidget {
@@ -20,6 +22,24 @@ class aedminpage extends StatefulWidget {
 
 class _aedminpageState extends State<aedminpage> {
   int selectedIndex = 0;
+  String adminName = 'Admin';
+  String adminEmail = 'admin@cropcare.com';
+
+  @override
+  void initState() {
+    super.initState();
+    loadAdmin();
+  }
+
+  // Profile Settings ma save karelu naam vancho
+  Future<void> loadAdmin() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      adminName = prefs.getString('admin_name') ?? 'Admin';
+      adminEmail = prefs.getString('admin_email') ?? 'admin@cropcare.com';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +107,12 @@ class _aedminpageState extends State<aedminpage> {
 
           actions: [
             IconButton(
-              onPressed: () {},
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const NotificationsPage()),
+                );
+              },
               icon: const Icon(
                 Icons.notifications_outlined,
                 color: Colors.white,
@@ -95,7 +120,12 @@ class _aedminpageState extends State<aedminpage> {
               ),
             ),
             IconButton(
-              onPressed: () {},
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ProfileSettingsPage()),
+                ).then((_) => loadAdmin());
+              },
               icon: const Icon(
                 Icons.person_outline,
                 color: Colors.white,
@@ -143,8 +173,7 @@ class _aedminpageState extends State<aedminpage> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        "Admin",
+                      Text(adminName,
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 21,
@@ -152,8 +181,7 @@ class _aedminpageState extends State<aedminpage> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      const Text(
-                        "admin@cropcare.com",
+                      Text(adminEmail,
                         style: TextStyle(
                           color: Colors.white70,
                           fontSize: 14,
@@ -386,8 +414,7 @@ class _aedminpageState extends State<aedminpage> {
 
           const SizedBox(height: 3),
 
-          const Text(
-            "Admin",
+          Text(adminName,
             style: TextStyle(
               fontSize: 25,
               fontWeight: FontWeight.bold,
@@ -476,21 +503,13 @@ class _aedminpageState extends State<aedminpage> {
           Row(
             children: [
               Expanded(
-                child: statCard(
-                  icon: Icons.groups,
-                  title: "Total Farmers",
-                  value: "248",
-                  color: Colors.green,
-                ),
+                child: countCard(Icons.groups, "Total Farmers", Colors.green,
+                    'registeration', (data) => data['role'].toString() == '2'),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: statCard(
-                  icon: Icons.devices,
-                  title: "Active Devices",
-                  value: "186",
-                  color: Colors.blue,
-                ),
+                child: countCard(Icons.devices, "Active Devices", Colors.blue,
+                    'devices', (data) => data['status'] == 'Online'),
               ),
             ],
           ),
@@ -509,12 +528,8 @@ class _aedminpageState extends State<aedminpage> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: statCard(
-                  icon: Icons.error_outline,
-                  title: "Open Complaints",
-                  value: "07",
-                  color: Colors.red,
-                ),
+                child: countCard(Icons.error_outline, "Open Complaints", Colors.red,
+                    'help_support', (data) => data['status'] != 'resolved'),
               ),
             ],
           ),
@@ -524,12 +539,8 @@ class _aedminpageState extends State<aedminpage> {
           Row(
             children: [
               Expanded(
-                child: statCard(
-                  icon: Icons.chat_bubble_outline,
-                  title: "Total Inquiries",
-                  value: "15",
-                  color: Colors.purple,
-                ),
+                child: countCard(Icons.chat_bubble_outline, "Total Inquiries", Colors.purple,
+                    'inquiries', (data) => true),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -686,7 +697,59 @@ class _aedminpageState extends State<aedminpage> {
             Colors.blue, 2),
         moreItem(Icons.notifications, "Alerts", "See system alerts",
             Colors.orange, 3),
+        pageItem(Icons.report_problem, "Complaints", const ComplaintsPage()),
+        pageItem(
+            Icons.chat,
+            "Inquiries",
+            const RecordPage(
+                title: 'Inquiries',
+                node: 'inquiries',
+                fields: ['Name', 'Question', 'Reply'])),
+        pageItem(
+            Icons.star,
+            "Feedback",
+            const RecordPage(
+                title: 'Feedback',
+                node: 'feedback',
+                fields: ['Name', 'Rating (1-5)', 'Message'])),
+        pageItem(
+            Icons.eco,
+            "Crop Tips",
+            const RecordPage(
+                title: 'Crop Tips',
+                node: 'crop_tips',
+                fields: ['Crop', 'Tip'])),
+        pageItem(
+            Icons.agriculture,
+            "Farms",
+            const RecordPage(
+                title: 'Farms',
+                node: 'farms',
+                fields: ['Farm name', 'Farmer', 'Location', 'Area'])),
+        pageItem(
+            Icons.grass,
+            "Crop Records",
+            const RecordPage(
+                title: 'Crop Records',
+                node: 'crop_records',
+                fields: ['Crop', 'Farm', 'Market price', 'Yield'])),
       ],
+    );
+  }
+
+  // Click karta navu page khole
+  Widget pageItem(IconData icon, String title, Widget page) {
+    return Card(
+      color: Colors.white,
+      child: ListTile(
+        leading: Icon(icon, color: Colors.green),
+        title: Text(title),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 15),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => page),
+        ),
+      ),
     );
   }
 
@@ -716,6 +779,21 @@ class _aedminpageState extends State<aedminpage> {
   // =====================================================
   // STAT CARD
   // =====================================================
+
+  // Firebase mathi ginti kari ne card batave
+  Widget countCard(IconData icon, String title, Color color, String node,
+      bool Function(Map data) match) {
+    return StreamBuilder<DatabaseEvent>(
+      stream: FirebaseDatabase.instance.ref(node).onValue,
+      builder: (context, snapshot) {
+        final count = (snapshot.data?.snapshot.children ?? <DataSnapshot>[])
+            .where((c) => c.value is Map && match(c.value as Map))
+            .length;
+        return statCard(
+            icon: icon, title: title, value: '$count', color: color);
+      },
+    );
+  }
 
   Widget statCard({
     required IconData icon,

@@ -60,13 +60,14 @@ class _LoginPageState extends State<LoginPage> {
           });
 
           if (matchedUser != null) {
-            // status '0' = inactive, etle login atkavo
+            // status '0' = inactive farmer, login atkavo
             if (matchedUser!['status'].toString() == '0') {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Your account is inactive')),
               );
               return;
             }
+
             String role = (matchedUser!['role'] ?? '1').toString();
             String name = (matchedUser!['name'] ?? 'aedmin').toString();
             final prefs = await SharedPreferences.getInstance();
@@ -455,21 +456,21 @@ class _LoginPageState extends State<LoginPage> {
 
                             child: isLoading
                                 ? const SizedBox(
-                                    height: 24,
-                                    width: 24,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2.5,
-                                    ),
-                                  )
+                              height: 24,
+                              width: 24,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.5,
+                              ),
+                            )
                                 : const Text(
-                                    "LOGIN",
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 1,
-                                    ),
-                                  ),
+                              "LOGIN",
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1,
+                              ),
+                            ),
                           ),
                         ),
 
