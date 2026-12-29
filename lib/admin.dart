@@ -9,6 +9,7 @@ import 'notification_settings.dart';
 import 'help_support.dart';
 import 'about_cropcare.dart';
 import 'logout.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 class aedminpage extends StatefulWidget {
   const aedminpage({super.key});
@@ -60,26 +61,16 @@ class _aedminpageState extends State<aedminpage> {
           title: Row(
             children: [
               Container(
-                height: 45,
-                width: 45,
-                padding: const EdgeInsets.all(5),
+                height: 50,
+                width: 50,
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(1.0),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: Colors.white, // halko kaach jevo shade
+                  shape: BoxShape.circle,
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Image.asset(
-                    'assets/cropcarelogo.png',
-                    fit: BoxFit.contain,
-                  ),
+                child: Image.asset(
+                  'assets/transparent logo.png',
+                  fit: BoxFit.contain,
                 ),
               ),
               const SizedBox(width: 8),
@@ -96,15 +87,7 @@ class _aedminpageState extends State<aedminpage> {
 
           actions: [
             IconButton(
-              onPressed: () {
-                Navigator.pop(context);
-
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context)=>const NotificationsPage(),
-                  ),
-                );
-              },
+              onPressed: () {},
               icon: const Icon(
                 Icons.notifications_outlined,
                 color: Colors.white,
@@ -242,11 +225,11 @@ class _aedminpageState extends State<aedminpage> {
                   title: "Notification Settings",
                   onTap: () {Navigator.pop(context);
 
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context)=>const NotificationsPage(),
-                      ),
-                    );
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context)=>const NotificationsPage(),
+                    ),
+                  );
                   },
                 ),
                 drawerItem(
@@ -254,11 +237,11 @@ class _aedminpageState extends State<aedminpage> {
                   title: "Help & Support",
                   onTap: () {
                     Navigator.pop(context);
-                    
+
                     Navigator.push(
-                        context,
-                        MaterialPageRoute(builder:(context)=> const HelpSupportPage(),
-                        ),
+                      context,
+                      MaterialPageRoute(builder:(context)=> const HelpSupportPage(),
+                      ),
                     );
                   },
                 ),
@@ -333,7 +316,7 @@ class _aedminpageState extends State<aedminpage> {
             const FarmerRecords(), // 1 Farmers
             const ConnectedDevices(), // 2 Devices
             const AlertsPage(), // 3 Alerts
-            const Center(child: Text('More')), // 4 More
+            moreBody(), // 4 More
           ],
         ),
 
@@ -573,12 +556,15 @@ class _aedminpageState extends State<aedminpage> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              Text(
-                "View All",
-                style: TextStyle(
-                  color: Colors.green.shade700,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+              TextButton(
+                onPressed: showAllActivities,
+                child: Text(
+                  "View All",
+                  style: TextStyle(
+                    color: Colors.green.shade700,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -586,80 +572,143 @@ class _aedminpageState extends State<aedminpage> {
 
           const SizedBox(height: 10),
 
-          activityCard(
-            icon: Icons.person_add_alt_1,
-            title: "New farmer registered",
-            subtitle: "Rajesh Patel • 2 mins ago",
-            color: Colors.green,
-          ),
-
-          activityCard(
-            icon: Icons.warning_amber,
-            title: "Device offline alert",
-            subtitle: "Soil Sensor #54 • 12 mins ago",
-            color: Colors.red,
-          ),
-
-          activityCard(
-            icon: Icons.check_circle_outline,
-            title: "Complaint resolved",
-            subtitle: "Farmer #256 • 28 mins ago",
-            color: Colors.green,
-          ),
-
-          activityCard(
-            icon: Icons.water_drop_outlined,
-            title: "Water level updated",
-            subtitle: "Farm #102 • 35 mins ago",
-            color: Colors.blue,
-          ),
-
-          const SizedBox(height: 20),
-
-          // QUICK MANAGEMENT
-          const Text(
-            "Quick Management",
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          Row(
-            children: [
-              Expanded(
-                child: quickButton(
-                  icon: Icons.people,
-                  title: "Farmers",
-                  color: Colors.green,
-                  onTap: () => setState(() => selectedIndex = 1),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: quickButton(
-                  icon: Icons.sensors,
-                  title: "IoT Devices",
-                  color: Colors.blue,
-                  onTap: () => setState(() => selectedIndex = 2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: quickButton(
-                  icon: Icons.notifications,
-                  title: "Alerts",
-                  color: Colors.orange,
-                  onTap: () => setState(() => selectedIndex = 3),
-                ),
-              ),
-            ],
-          ),
+          ...activities(),
 
           const SizedBox(height: 25),
         ],
+      ),
+    );
+  }
+
+  // =====================================================
+  // RECENT ACTIVITIES
+  // =====================================================
+
+  // Push keys are in time order, so the last farmer is the newest
+  final farmerStream =
+      FirebaseDatabase.instance.ref('registeration').onValue;
+
+  List<Widget> activities({VoidCallback? onSelect}) {
+    void go(int tab) {
+      onSelect?.call();
+      openTab(tab);
+    }
+
+    return [
+      StreamBuilder<DatabaseEvent>(
+        stream: onSelect == null
+            ? farmerStream
+            : FirebaseDatabase.instance.ref('registeration').onValue,
+        builder: (context, snapshot) {
+          String name = 'No farmer yet';
+          final children = snapshot.data?.snapshot.children ?? [];
+          for (final child in children) {
+            final value = child.value;
+            if (value is Map && value['role'].toString() == '2') {
+              name = (value['name'] ?? '').toString();
+            }
+          }
+          return tapCard(
+            Icons.person_add_alt_1,
+            "New farmer registered",
+            name,
+            Colors.green,
+                () => go(1),
+          );
+        },
+      ),
+      tapCard(Icons.warning_amber, "Device offline alert",
+          "Soil Sensor #54 • 12 mins ago", Colors.red, () => go(3)),
+      tapCard(Icons.check_circle_outline, "Complaint resolved",
+          "Farmer #256 • 28 mins ago", Colors.green, () {
+            showDialog(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text("Complaint resolved"),
+                content: const Text("Farmer #256\n28 mins ago"),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text("Close"),
+                  ),
+                ],
+              ),
+            );
+          }),
+      tapCard(Icons.water_drop_outlined, "Water level updated",
+          "Farm #102 • 35 mins ago", Colors.blue, () => go(2)),
+    ];
+  }
+
+  Widget tapCard(IconData icon, String title, String subtitle, Color color,
+      VoidCallback onTap) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: activityCard(
+          icon: icon, title: title, subtitle: subtitle, color: color),
+    );
+  }
+
+  void openTab(int tab) => setState(() => selectedIndex = tab);
+
+  void showAllActivities() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (pageContext) => Scaffold(
+          appBar: AppBar(title: const Text("All Activities")),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: activities(onSelect: () => Navigator.pop(pageContext)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =====================================================
+  // MORE BODY (Quick Management)
+  // =====================================================
+
+  Widget moreBody() {
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        const Text(
+          "Quick Management",
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 14),
+        moreItem(Icons.people, "Farmers", "View and manage farmers",
+            Colors.green, 1),
+        moreItem(Icons.sensors, "IoT Devices", "Check connected devices",
+            Colors.blue, 2),
+        moreItem(Icons.notifications, "Alerts", "See system alerts",
+            Colors.orange, 3),
+      ],
+    );
+  }
+
+  Widget moreItem(
+      IconData icon, String title, String subtitle, Color color, int tab) {
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: CircleAvatar(
+          backgroundColor: color.withOpacity(0.12),
+          child: Icon(icon, color: color),
+        ),
+        title: Text(title,
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 15),
+        onTap: () => setState(() => selectedIndex = tab),
       ),
     );
   }

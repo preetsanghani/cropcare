@@ -60,6 +60,13 @@ class _LoginPageState extends State<LoginPage> {
           });
 
           if (matchedUser != null) {
+            // status '0' = inactive, etle login atkavo
+            if (matchedUser!['status'].toString() == '0') {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Your account is inactive')),
+              );
+              return;
+            }
             String role = (matchedUser!['role'] ?? '1').toString();
             String name = (matchedUser!['name'] ?? 'aedmin').toString();
             final prefs = await SharedPreferences.getInstance();
@@ -130,7 +137,7 @@ class _LoginPageState extends State<LoginPage> {
               // =========================
               Container(
                 width: double.infinity,
-                height: 270,
+                height: 230,
 
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -155,25 +162,15 @@ class _LoginPageState extends State<LoginPage> {
 
                     // LOGO
                     Container(
-                      height: 90,
-                      width: 90,
-                      padding: const EdgeInsets.all(8),
-
+                      height: 110,
+                      width: 110,
+                      padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(22),
-
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.15),
-                            blurRadius: 12,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
+                        color: Colors.white, // halko kaach jevo shade
+                        shape: BoxShape.circle,
                       ),
-
                       child: Image.asset(
-                        'assets/cropcarelogo.png',
+                        'assets/transparent logo.png',
                         fit: BoxFit.contain,
                       ),
                     ),
