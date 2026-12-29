@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -84,6 +86,19 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
           controller: controller,
           readOnly: readOnly,
           keyboardType: keyboardType,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          // Phone: khali aankda, 10 sudhi, sharuaat 6 thi 9
+          inputFormatters: label == 'Phone Number'
+              ? [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(10),
+            TextInputFormatter.withFunction((oldValue, newValue) =>
+            newValue.text.isEmpty ||
+                RegExp(r'^[6-9]').hasMatch(newValue.text)
+                ? newValue
+                : oldValue),
+          ]
+              : null,
           decoration: InputDecoration(
             prefixIcon: Icon(icon, color: Colors.green.shade700),
             border: OutlineInputBorder(
@@ -103,6 +118,10 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
             }
             if (label == 'Email' && !value.contains('@')) {
               return 'Enter a valid email';
+            }
+            if (label == 'Phone Number' &&
+                !RegExp(r'^[6-9][0-9]{9}$').hasMatch(value.trim())) {
+              return 'Enter a valid 10 digit mobile number';
             }
             return null;
           },
