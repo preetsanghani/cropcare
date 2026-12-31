@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'records.dart';
-import 'complaints.dart';
 
 // Dashboard: count cards ane recent activities
 class Dashboard extends StatefulWidget {
@@ -138,7 +136,7 @@ class _DashboardState extends State<Dashboard> {
               const SizedBox(width: 10),
               Expanded(
                 child: countCard(Icons.devices, "Active Devices", Colors.blue,
-                    'devices', (data) => data['status'] == 'Online'),
+                    'devices', (data) => data['status'] == '1'),
               ),
             ],
           ),
@@ -148,13 +146,13 @@ class _DashboardState extends State<Dashboard> {
           Row(
             children: [
               Expanded(
-                child: countCard(Icons.sensors_off, "Offline Devices", Colors.orange,
-                    'devices', (data) => data['status'] == 'Offline'),
+                child: countCard(Icons.sensors_off, "Inactive Devices", Colors.orange,
+                    'devices', (data) => data['status'] != '1'),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: countCard(Icons.error_outline, "Open Complaints", Colors.red,
-                    'help_support', (data) => data['status'] != 'resolved'),
+                    'help_support', (data) => data['status'] != '1'),
               ),
             ],
           ),
@@ -204,7 +202,7 @@ class _DashboardState extends State<Dashboard> {
 
           const SizedBox(height: 10),
 
-          ...activities(),
+          activityList(4),
 
           const SizedBox(height: 25),
         ],
@@ -216,88 +214,52 @@ class _DashboardState extends State<Dashboard> {
   // RECENT ACTIVITIES
   // =====================================================
 
-  // Charey card no data Firebase mathi j aave che
-  List<Widget> activities({VoidCallback? onSelect}) {
-    void go(int tab) {
-      onSelect?.call();
-      openTab(tab);
-    }
-
-    void open(Widget page) => Navigator.push(
-        context, MaterialPageRoute(builder: (_) => page));
-
-    return [
-      latestCard(
-          'registeration',
-              (d) => d['role'].toString() == '2',
-          Icons.person_add_alt_1,
-          'New farmer registered',
-              (d) => '${d['name']}',
-          Colors.green,
-              () => go(1)),
-      latestCard(
-          'devices',
-              (d) => d['status'] == 'Offline',
-          Icons.warning_amber,
-          'Device offline',
-              (d) => '${d['name']} - ${d['farmerName']}',
-          Colors.red,
-              () => go(2)),
-      latestCard(
-          'help_support',
-              (d) => d['status'] == 'resolved',
-          Icons.check_circle_outline,
-          'Complaint resolved',
-              (d) => '${d['name']} - ${d['issue']}',
-          Colors.green,
-              () => open(const ComplaintsPage())),
-      latestCard(
-          'inquiries',
-              (d) => true,
-          Icons.chat_bubble_outline,
-          'Latest inquiry',
-              (d) => '${d['Name']} - ${d['Question']}',
-          Colors.purple,
-              () => open(const RecordPage(
-              title: 'Inquiries',
-              node: 'inquiries',
-              fields: ['Name', 'Question', 'Reply']))),
-    ];
-  }
-
-  // Koi pan node ni chhelli entry batave
-  Widget latestCard(
-      String node,
-      bool Function(Map data) match,
-      IconData icon,
-      String title,
-      String Function(Map data) textOf,
-      Color color,
-      VoidCallback onTap) {
+  // Sauthi navi activity upar dekhay
+  Widget activityList(int limit, {VoidCallback? onSelect}) {
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref(node).onValue,
+      stream: FirebaseDatabase.instance
+          .ref('activities')
+          .limitToLast(limit)
+          .onValue,
       builder: (context, snapshot) {
-        String text = 'No data yet';
-        for (final child
-        in snapshot.data?.snapshot.children ?? <DataSnapshot>[]) {
-          final value = child.value;
-          if (value is Map && match(value)) text = textOf(value);
-        }
-        return tapCard(icon, title, text, color, onTap);
+        final list = snapshot.data?.snapshot.children.toList() ?? [];
+        if (list.isEmpty) return const Text('No activity yet');
+
+        return Column(
+          children: [
+            for (final item in list.reversed)
+              tapCard(item.value as Map, onSelect),
+          ],
+        );
       },
     );
   }
 
-  Widget tapCard(IconData icon, String title, String subtitle, Color color,
-      VoidCallback onTap) {
+  Widget tapCard(Map data, VoidCallback? onSelect) {
+    final time = DateTime.fromMillisecondsSinceEpoch(data['time'] as int? ?? 0);
+    final minute = time.minute.toString().padLeft(2, '0');
+    final tab = data['tab'] as int? ?? 0;
+
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
+      onTap: tab == 0
+          ? null
+          : () {
+        onSelect?.call();
+        openTab(tab);
+      },
       child: activityCard(
-          icon: icon, title: title, subtitle: subtitle, color: color),
+        icon: tab == 1
+            ? Icons.person
+            : tab == 2
+            ? Icons.sensors
+            : Icons.check_circle_outline,
+        title: '${data['title']}',
+        subtitle:
+        '${data['detail']}  •  ${time.day}/${time.month} ${time.hour}:$minute',
+        color: tab == 2 ? Colors.blue : Colors.green,
+      ),
     );
   }
-
 
   void showAllActivities() {
     Navigator.push(
@@ -307,7 +269,9 @@ class _DashboardState extends State<Dashboard> {
           appBar: AppBar(title: const Text("All Activities")),
           body: ListView(
             padding: const EdgeInsets.all(16),
-            children: activities(onSelect: () => Navigator.pop(pageContext)),
+            children: [
+              activityList(50, onSelect: () => Navigator.pop(pageContext)),
+            ],
           ),
         ),
       ),

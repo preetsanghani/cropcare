@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'activity_log.dart';
 
 // Admin ahiya badhi complaint jove, reply aape ane Resolve kare
 class ComplaintsPage extends StatelessWidget {
@@ -41,15 +42,24 @@ class ComplaintsPage extends StatelessWidget {
             itemBuilder: (context, index) {
               final item = list[index];
               final data = item.value as Map; // ek complaint no data
-              final resolved = data['status'] == 'resolved';
+              final resolved = data['status'] == '1';
 
               return Card(
                 child: ListTile(
-                  title: Text('${data['name']} - ${data['issue']}'),
+                  title: FutureBuilder<DataSnapshot>(
+                    future: FirebaseDatabase.instance
+                        .ref('registeration/${data['user_id'] ?? 'none'}')
+                        .get(),
+                    builder: (context, snap) {
+                      final user = snap.data?.value;
+                      return Text(user is Map
+                          ? '${user['name']} - ${user['phone']}'
+                          : 'Unknown user');
+                    },
+                  ),
                   subtitle: Text(
                     '${data['message']}\n'
-                        'Phone: ${data['phone']}\n'
-                        'Reply: ${data['reply'] ?? 'Not replied'}',
+                        'Reply: ${data['admin_response'] ?? 'Not replied'}',
                   ),
                   trailing: Text(
                     resolved ? 'Resolved' : 'Open',
@@ -71,13 +81,14 @@ class ComplaintsPage extends StatelessWidget {
 
   // Reply lakhva mate no popup
   void showReply(BuildContext context, DatabaseReference itemRef, Map data) {
-    String reply = (data['reply'] ?? '').toString();
+    String reply = (data['admin_response'] ?? '').toString();
 
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Reply to complaint'),
         content: TextFormField(
+          maxLength: 255,
           initialValue: reply,
           maxLines: 3,
           decoration: const InputDecoration(hintText: 'Write your reply'),
@@ -93,7 +104,8 @@ class ComplaintsPage extends StatelessWidget {
               if (reply.isEmpty) return; // khali reply save na thay
 
               // update: khali aa be field badlay, baki data tem j rahe
-              itemRef.update({'reply': reply, 'status': 'resolved'});
+              itemRef.update({'admin_response': reply, 'status': '1'});
+              logActivity('Complaint resolved', '${data['message']}');
               Navigator.pop(dialogContext);
             },
             child: const Text('Send & Resolve'),

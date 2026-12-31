@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 
 /// Stateful widget because form data changes
@@ -20,10 +21,6 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
   final dbRef = FirebaseDatabase.instance.ref("help_support");
 
 
-  /// Controllers to read input values
-  final nameController = TextEditingController();
-  final emailController = TextEditingController();
-  final phoneController = TextEditingController();
   final messageController = TextEditingController();
 
 
@@ -36,9 +33,6 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
 
   @override
   void dispose() {
-    nameController.dispose();
-    emailController.dispose();
-    phoneController.dispose();
     messageController.dispose();
     super.dispose();
   }
@@ -54,13 +48,25 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
 
 
       try {
+        // Login user ni id shodho
+        final prefs = await SharedPreferences.getInstance();
+        final email = prefs.getString('email') ?? '';
+        final users =
+        await FirebaseDatabase.instance.ref('registeration').get();
+        String? userId;
+        for (final u in users.children) {
+          if ('${(u.value as Map)['email']}'.toLowerCase() == email) {
+            userId = u.key;
+          }
+        }
+        if (userId == null) throw Exception('User not found');
+
+        final text = '$selectedIssue: ${messageController.text.trim()}';
         await dbRef.push().set({
-          "name": nameController.text.trim(),
-          "email": emailController.text.trim(),
-          "phone": phoneController.text.trim(),
-          "issue": selectedIssue,
-          "message": messageController.text.trim(),
-          "status": "open",
+          "user_id": userId,
+          "message": text.length > 255 ? text.substring(0, 255) : text,
+          "status": "0",
+          "timestamp": DateTime.now().toIso8601String(),
         });
 
 
@@ -76,9 +82,6 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
 
 
         /// Clear the form after success
-        nameController.clear();
-        emailController.clear();
-        phoneController.clear();
         messageController.clear();
         setState(() {
           selectedIssue = null;
@@ -253,74 +256,6 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
                 key: _formKey,
                 child: Column(
                   children: [
-                    /// ================= NAME FIELD =================
-                    TextFormField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: "Name",
-                        border: OutlineInputBorder(),
-                      ),
-
-
-                      /// Validation logic
-                      validator: (val) {
-                        if (val!.isEmpty) {
-                          return "Name is required";
-                        } else if (val.length < 3) {
-                          return "Minimum 3 characters required";
-                        }
-                        return null; // means valid
-                      },
-                    ),
-
-
-                    const SizedBox(height: 15),
-
-
-                    /// ================= EMAIL FIELD =================
-                    TextFormField(
-                      controller: emailController,
-                      decoration: const InputDecoration(
-                        labelText: "Email",
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (val) {
-                        if (val!.isEmpty) {
-                          return "Email is required";
-                        } else if (!val.contains("@")) {
-                          return "Enter valid Email";
-                        }
-                        return null;
-                      },
-                    ),
-
-
-                    const SizedBox(height: 15),
-
-
-                    /// ================= PHONE FIELD =================
-                    TextFormField(
-                      controller: phoneController,
-                      keyboardType: TextInputType.number,
-                      maxLength: 10,
-                      decoration: const InputDecoration(
-                        labelText: "Phone",
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (val) {
-                        if (val!.isEmpty) {
-                          return "Phone number required";
-                        } else if (val.length != 10) {
-                          return "Phone must be 10 digits";
-                        }
-                        return null;
-                      },
-                    ),
-
-
-                    const SizedBox(height: 15),
-
-
                     /// ================= ISSUE DROPDOWN =================
                     DropdownButtonFormField<String>(
                       decoration: const InputDecoration(
@@ -375,6 +310,7 @@ class _HelpSupportPageState extends State<HelpSupportPage> {
                     TextFormField(
                       controller: messageController,
                       maxLines: 4, // multi-line input
+                      maxLength: 230,
                       decoration: const InputDecoration(
                         labelText: "Message",
                         border: OutlineInputBorder(),

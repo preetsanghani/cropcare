@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 class AlertsPage extends StatefulWidget {
   const AlertsPage({super.key});
@@ -8,68 +10,61 @@ class AlertsPage extends StatefulWidget {
 }
 
 class _AlertsPageState extends State<AlertsPage> {
-  // 'All', 'Critical', 'Warning', 'Info'
+  // 'All', 'Soil', 'Temp', 'Water', 'Security'
   String filter = 'All';
 
-  final List<Map<String, dynamic>> alerts = [
-    {
-      'title': 'Soil Moisture Low',
-      'sub': 'Field 3 • SS-114',
-      'time': '2 min ago',
-      'type': 'Critical',
-      'icon': Icons.water_drop,
-      'read': false,
-    },
-    {
-      'title': 'Device Offline',
-      'sub': 'Weather Station • WS-023',
-      'time': '15 min ago',
-      'type': 'Warning',
-      'icon': Icons.warning_amber_rounded,
-      'read': false,
-    },
-    {
-      'title': 'Temperature High',
-      'sub': 'Field 7 • Temp Sensor',
-      'time': '32 min ago',
-      'type': 'Warning',
-      'icon': Icons.warning_amber_rounded,
-      'read': false,
-    },
-    {
-      'title': 'Battery Low',
-      'sub': 'Irrigation Controller • IC-067',
-      'time': '1 hour ago',
-      'type': 'Info',
-      'icon': Icons.info_outline,
-      'read': true,
-    },
-    {
-      'title': 'Unexpected Reading',
-      'sub': 'Soil Sensor • SS-156',
-      'time': '2 hours ago',
-      'type': 'Critical',
-      'icon': Icons.water_drop,
-      'read': true,
-    },
-    {
-      'title': 'Network Issue',
-      'sub': 'Gateway • GW-012',
-      'time': '3 hours ago',
-      'type': 'Warning',
-      'icon': Icons.warning_amber_rounded,
-      'read': true,
-    },
-  ];
+  List<Map<String, dynamic>> alerts = [];
+  final Set<String> readIds = {}; // DD ma read field nathi
+  StreamSubscription<DatabaseEvent>? sub;
+
+  // DD: alert_type 1 Soil, 2 Temperature, 3 Water, 4 Security
+  static const types = {
+    '1': ['Soil', 'Soil Moisture', Icons.grass],
+    '2': ['Temp', 'Temperature', Icons.thermostat],
+    '3': ['Water', 'Water Level', Icons.water_drop],
+    '4': ['Security', 'Security', Icons.security],
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    sub = FirebaseDatabase.instance.ref('alerts').onValue.listen((event) {
+      final loaded = <Map<String, dynamic>>[];
+      for (final a in event.snapshot.children) {
+        final data = a.value as Map;
+        final t = types['${data['alert_type']}'];
+        if (t == null) continue;
+        final time = '${data['timestamp']}'.replaceFirst('T', ' ');
+        loaded.add({
+          'id': a.key,
+          'type': t[0],
+          'title': t[1],
+          'icon': t[2],
+          'sub': '${data['message']}',
+          'time': time.split('.').first,
+          'read': readIds.contains(a.key),
+        });
+      }
+      setState(() => alerts = loaded.reversed.toList());
+    });
+  }
+
+  @override
+  void dispose() {
+    sub?.cancel();
+    super.dispose();
+  }
 
   // ---------------- COLORS ----------------
 
   Color colorOf(String type) {
     switch (type) {
-      case 'Critical':
+      case 'Security':
         return const Color(0xffD32F2F);
-      case 'Warning':
+      case 'Temp':
         return const Color(0xffF57C00);
+      case 'Soil':
+        return const Color(0xff795548);
       default:
         return const Color(0xff1976D2);
     }
@@ -84,6 +79,7 @@ class _AlertsPageState extends State<AlertsPage> {
     setState(() {
       for (final a in alerts) {
         a['read'] = true;
+        readIds.add(a['id']);
       }
     });
   }
@@ -134,9 +130,10 @@ class _AlertsPageState extends State<AlertsPage> {
             child: Row(
               children: [
                 tabButton('All', const Color(0xff087D50)),
-                tabButton('Critical', colorOf('Critical')),
-                tabButton('Warning', colorOf('Warning')),
-                tabButton('Info', colorOf('Info')),
+                tabButton('Soil', colorOf('Soil')),
+                tabButton('Temp', colorOf('Temp')),
+                tabButton('Water', colorOf('Water')),
+                tabButton('Security', colorOf('Security')),
               ],
             ),
           ),
@@ -181,7 +178,7 @@ class _AlertsPageState extends State<AlertsPage> {
             child: Text(
               '$type (${countOf(type)})',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: FontWeight.bold,
                 color: selected ? Colors.white : color,
               ),
@@ -200,6 +197,7 @@ class _AlertsPageState extends State<AlertsPage> {
 
     return GestureDetector(
       onTap: () {
+        readIds.add(alert['id']);
         setState(() => alert['read'] = true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${alert['title']} selected')),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'activity_log.dart';
 
 
 
@@ -54,19 +55,35 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
       try {
         DatabaseReference ref = FirebaseDatabase.instance.ref("registeration");
+        final newEmail = emailController.text.trim().toLowerCase();
+
+        // Same email fari register na thay
+        final users = await ref.get();
+        if (users.children.any((u) =>
+        '${(u.value as Map)['email']}'.toLowerCase() == newEmail)) {
+          throw 'This email is already registered';
+        }
         DatabaseReference newUserRef = ref.push();
 
         await newUserRef.set({
           // 'id': newUserRef.key,
           'name': nameController.text.trim(),
-          'email': emailController.text.trim(),
+          'email': newEmail,
           'password': passwordController.text.trim(),
           'address': addressController.text.trim(),
-          'phone': phoneController.text.trim(),
+          'phone': int.parse(phoneController.text.trim()),
           'status': status,
           'role': role,
-          // 'timestamp': DateTime.now().toIso8601String(),
+          'timestamp': DateTime.now().toIso8601String(),
         });
+
+        // DD: FARMER_TABLE
+        await FirebaseDatabase.instance
+            .ref('farmer')
+            .push()
+            .set({'r_id': newUserRef.key, 'dp': ''});
+
+        logActivity('New farmer registered', nameController.text.trim(), tab: 1);
 
         if (!mounted) return;
 

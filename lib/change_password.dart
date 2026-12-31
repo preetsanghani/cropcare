@@ -172,6 +172,10 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               return null;
             }
 
+            if (value.length > 16) {
+              return 'Maximum 16 characters allowed';
+            }
+
             if (value.length < 8) {
               return 'Minimum 8 characters required';
             }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'activity_log.dart';
 
 class AddFarmerPage extends StatefulWidget {
   const AddFarmerPage({super.key});
@@ -58,17 +59,22 @@ class _AddFarmerPageState extends State<AddFarmerPage> {
         return;
       }
 
-      await ref.push().set({
+      final user = ref.push();
+      await user.set({
         'name': name.text.trim(),
         'email': newEmail,
-        'phone': phone.text,
+        'phone': int.parse(phone.text),
         'password': password.text.trim(),
         'address': address.text.trim(),
         'status': status,
         'role': '2', // 2 = farmer
+        'timestamp': DateTime.now().toIso8601String(),
       });
+      // DD: FARMER_TABLE
+      await FirebaseDatabase.instance.ref('farmer').push().set({'r_id': user.key, 'dp': ''});
 
       if (!mounted) return;
+      logActivity('New farmer added', name.text.trim(), tab: 1);
       showMessage('Farmer added successfully!', Colors.green);
       Navigator.pop(context);
     } catch (e) {
@@ -113,6 +119,7 @@ class _AddFarmerPageState extends State<AddFarmerPage> {
         List<TextInputFormatter>? formatters,
         int maxLines = 1,
         bool isPassword = false,
+        int? size,
       }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -122,7 +129,7 @@ class _AddFarmerPageState extends State<AddFarmerPage> {
         inputFormatters: formatters,
         maxLines: maxLines,
         obscureText: isPassword && hidePassword,
-        maxLength: isPassword ? 16 : null,
+        maxLength: isPassword ? 16 : size,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         decoration: InputDecoration(
           labelText: label,
@@ -268,7 +275,7 @@ class _AddFarmerPageState extends State<AddFarmerPage> {
                   children: [
                     section('Personal Details', [
                       field('Full Name', Icons.person_outline, name,
-                              (v) => v.isEmpty ? 'Please enter name' : null),
+                              (v) => v.isEmpty ? 'Please enter name' : null, size: 50),
                       field(
                         'Phone Number',
                         Icons.phone_outlined,
@@ -289,7 +296,7 @@ class _AddFarmerPageState extends State<AddFarmerPage> {
                       ),
                       field('Address', Icons.location_on_outlined, address,
                               (v) => v.isEmpty ? 'Please enter address' : null,
-                          maxLines: 3),
+                          maxLines: 3, size: 255),
                     ]),
                     section('Account Details', [
                       field(
@@ -301,6 +308,7 @@ class _AddFarmerPageState extends State<AddFarmerPage> {
                             ? null
                             : 'Enter a valid email with @ and .com',
                         type: TextInputType.emailAddress,
+                        size: 50,
                         formatters: [
                           FilteringTextInputFormatter.deny(RegExp(r'\s')),
                         ],

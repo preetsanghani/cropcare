@@ -68,7 +68,7 @@ class _LoginPageState extends State<LoginPage> {
               return;
             }
 
-            String role = (matchedUser!['role'] ?? '1').toString();
+            String role = (matchedUser!['role'] ?? '2').toString();
             String name = (matchedUser!['name'] ?? 'aedmin').toString();
             final prefs = await SharedPreferences.getInstance();
 

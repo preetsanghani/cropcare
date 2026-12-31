@@ -52,7 +52,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
     // Email login mate che, etle badalta nathi
     await userRef!.update({
       'name': nameController.text.trim(),
-      'phone': phoneController.text.trim(),
+      'phone': int.parse(phoneController.text.trim()),
     });
     if (!mounted) return;
 
@@ -84,6 +84,7 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
+          maxLength: label == 'Full Name' ? 50 : null,
           readOnly: readOnly,
           keyboardType: keyboardType,
           autovalidateMode: AutovalidateMode.onUserInteraction,

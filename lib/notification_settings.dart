@@ -1,5 +1,7 @@
 
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -14,48 +16,44 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   String selectedFilter = 'All';
 
-  List<Map<String, dynamic>> notifications = [
-    {
-      'title': 'High Temperature Alert',
-      'message': 'Farm temperature has reached 42°C.',
-      'time': 'Just now',
-      'type': 'Critical',
-      'icon': Icons.thermostat,
-      'read': false,
-    },
-    {
-      'title': 'Low Soil Moisture',
-      'message': 'Soil moisture is below the required level.',
-      'time': '10 min ago',
-      'type': 'Warning',
-      'icon': Icons.water_drop,
-      'read': false,
-    },
-    {
-      'title': 'Water Tank Full',
-      'message': 'Your water tank is completely full.',
-      'time': '30 min ago',
-      'type': 'Info',
-      'icon': Icons.water,
-      'read': true,
-    },
-    {
-      'title': 'New Farmer Registered',
-      'message': 'A new farmer has registered successfully.',
-      'time': '1 hour ago',
-      'type': 'Info',
-      'icon': Icons.person_add,
-      'read': true,
-    },
-    {
-      'title': 'Device Disconnected',
-      'message': 'Farm monitoring device is disconnected.',
-      'time': '2 hours ago',
-      'type': 'Critical',
-      'icon': Icons.sensors_off,
-      'read': false,
-    },
-  ];
+  List<Map<String, dynamic>> notifications = [];
+  StreamSubscription<DatabaseEvent>? sub;
+
+  // DD: alert_type 1 Soil, 2 Temperature, 3 Water, 4 Security
+  static const types = {
+    '1': ['Soil', 'Soil Moisture Alert', Icons.grass],
+    '2': ['Temp', 'Temperature Alert', Icons.thermostat],
+    '3': ['Water', 'Water Level Alert', Icons.water_drop],
+    '4': ['Security', 'Security Alert', Icons.security],
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    sub = FirebaseDatabase.instance.ref('alerts').onValue.listen((event) {
+      final loaded = <Map<String, dynamic>>[];
+      for (final a in event.snapshot.children) {
+        final data = a.value as Map;
+        final t = types['${data['alert_type']}'];
+        if (t == null) continue;
+        loaded.add({
+          'type': t[0],
+          'title': t[1],
+          'icon': t[2],
+          'message': '${data['message']}',
+          'time': '${data['timestamp']}'.split('.').first.replaceFirst('T', ' '),
+          'read': false,
+        });
+      }
+      setState(() => notifications = loaded.reversed.toList());
+    });
+  }
+
+  @override
+  void dispose() {
+    sub?.cancel();
+    super.dispose();
+  }
 
   List<Map<String, dynamic>> get filteredNotifications {
     if (selectedFilter == 'All') {
@@ -76,9 +74,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Color getTypeColor(String type) {
     switch (type) {
-      case 'Critical':
+      case 'Security':
         return Colors.red;
-      case 'Warning':
+      case 'Temp':
         return Colors.orange;
       default:
         return green;
@@ -235,9 +233,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
               children: [
                 'All',
                 'Unread',
-                'Critical',
-                'Warning',
-                'Info',
+                'Soil',
+                'Temp',
+                'Water',
+                'Security',
               ].map((filter) {
                 final selected = selectedFilter == filter;
 

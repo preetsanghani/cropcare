@@ -41,28 +41,28 @@ class _MorePageState extends State<MorePage> {
             const RecordPage(
                 title: 'Inquiries',
                 node: 'inquiries',
-                fields: ['Name', 'Question', 'Reply'])),
+                fields: ['subject', 'user_id', 'message', 'reply'])),
         pageItem(
             Icons.star,
             "Feedback",
             const RecordPage(
                 title: 'Feedback',
                 node: 'feedback',
-                fields: ['Name', 'Rating (1-5)', 'Message'])),
+                fields: ['rating', 'user_id', 'review'])),
         pageItem(
             Icons.eco,
             "Crop Tips",
             const RecordPage(
                 title: 'Crop Tips',
                 node: 'crop_tips',
-                fields: ['Crop', 'Tip'])),
+                fields: ['title', 'description', 'category', 'image', 'status'])),
         pageItem(
             Icons.agriculture,
             "Farms",
             const RecordPage(
                 title: 'Farms',
                 node: 'farms',
-                fields: ['Farm name', 'Farmer', 'Location', 'Area'])),
+                fields: ['farm_name', 'u_id', 'location', 'area', 'status'])),
         pageItem(
             Icons.grass,
             "Crop Records",

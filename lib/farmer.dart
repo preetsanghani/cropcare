@@ -342,6 +342,7 @@ class _FarmerRecordsState extends State<FarmerRecords> {
               children: [
                 TextFormField(
                   initialValue: name,
+                  maxLength: 50,
                   decoration: const InputDecoration(labelText: 'Name'),
                   onChanged: (v) => name = v.trim(),
                   validator: (v) =>
@@ -360,6 +361,7 @@ class _FarmerRecordsState extends State<FarmerRecords> {
                 ),
                 TextFormField(
                   initialValue: address,
+                  maxLength: 255,
                   maxLines: 2,
                   decoration: const InputDecoration(labelText: 'Address'),
                   onChanged: (v) => address = v.trim(),
@@ -381,7 +383,7 @@ class _FarmerRecordsState extends State<FarmerRecords> {
               Navigator.pop(dialogContext);
               updateFarmer(farmer['id'], {
                 'name': name,
-                'phone': phone,
+                'phone': int.parse(phone),
                 'address': address,
               });
             },

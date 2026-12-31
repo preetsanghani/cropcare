@@ -1,260 +1,329 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'activity_log.dart';
 
 const green = Color(0xff087D50);
+final devicesRef = FirebaseDatabase.instance.ref('devices'); // DEVICE table
+final assignRef = FirebaseDatabase.instance.ref('assign_device'); // ASSIGN table
 
-// Firebase ma badha device ahiya save thay che
-final devicesRef = FirebaseDatabase.instance.ref('devices');
+// Device na 6 part (doc no HARDWARE tab)
+const allParts = [
+  'ESP8266',
+  'Soil Moisture Sensor',
+  'DHT11',
+  'Water Level Sensor',
+  'PIR Motion Sensor',
+  'Buzzer',
+];
 
-// ================= PART 1 : DEVICE LIST =================
+// Darek part no icon
+const partIcons = {
+  'ESP8266': Icons.memory,
+  'Soil Moisture Sensor': Icons.grass,
+  'DHT11': Icons.thermostat,
+  'Water Level Sensor': Icons.water_drop,
+  'PIR Motion Sensor': Icons.directions_walk,
+  'Buzzer': Icons.volume_up,
+};
+
+const headerGradient = LinearGradient(
+  colors: [Color(0xff064E3B), green, Color(0xff19A84A)],
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+);
+
+// ================= DEVICE NI LIST =================
 class ConnectedDevices extends StatelessWidget {
   const ConnectedDevices({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xffF5F9FC),
+      backgroundColor: const Color(0xffF3F7F5),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: green,
         foregroundColor: Colors.white,
-        onPressed: () => openForm(context, null), // null = navu device
+        onPressed: () => addDevice(context),
         icon: const Icon(Icons.add),
         label: const Text('Add Device'),
       ),
       body: StreamBuilder<DatabaseEvent>(
-        stream: devicesRef.onValue, // data badlay etle screen update thay
+        stream: devicesRef.onValue,
         builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          final list = snapshot.data?.snapshot.children.toList() ?? [];
+          final active = list
+              .where((d) => (d.value as Map)['status'] == 'Active')
+              .length;
 
-          final devices = snapshot.data!.snapshot.children.toList();
-          if (devices.isEmpty) {
-            return const Center(child: Text('No devices yet'));
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
-            itemCount: devices.length,
-            itemBuilder: (context, i) => deviceCard(context, devices[i]),
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 90),
+            children: [
+              // Upar no summary banner
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                decoration: BoxDecoration(
+                  gradient: headerGradient,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(children: [
+                  count('Total', list.length),
+                  count('Active', active),
+                  count('Inactive', list.length - active),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              if (list.isEmpty) const Center(child: Text('No devices yet')),
+              for (final d in list) deviceCard(context, d),
+            ],
           );
         },
       ),
     );
   }
 
-  // Ek device no card
-  Widget deviceCard(BuildContext context, DataSnapshot device) {
-    final data = device.value as Map;
-    final color = data['status'] == 'Online' ? Colors.green : Colors.red;
-
-    return Card(
-      color: Colors.white,
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: color.withOpacity(0.12),
-          child: Icon(Icons.sensors, color: color),
-        ),
-        title: Text('${data['name']}'),
-        subtitle: Text(
-            'SN: ${data['sn']}\nFarmer: ${data['farmerName']}\n${data['status']}'),
-        // Pencil = Update / Assign
-        onTap: () => openForm(context, device),
-        // Dustbin = Delete
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline, color: Colors.red),
-          onPressed: () => deleteDevice(context, device),
-        ),
-      ),
+  Widget count(String label, int value) {
+    return Expanded(
+      child: Column(children: [
+        Text('$value',
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 28,
+                fontWeight: FontWeight.bold)),
+        Text(label, style: const TextStyle(color: Colors.white70)),
+      ]),
     );
   }
 
-  // Delete karta pehla puchhe
-  void deleteDevice(BuildContext context, DataSnapshot device) {
-    showDialog(
-      context: context,
-      builder: (box) => AlertDialog(
-        title: const Text('Delete this device?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(box),
-            child: const Text('No'),
+  Widget deviceCard(BuildContext context, DataSnapshot device) {
+    final data = device.value as Map;
+    final active = data['status'] == 'Active';
+    final color = active ? Colors.green : Colors.red;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x14000000), blurRadius: 20, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(
+              height: 52,
+              width: 52,
+              decoration: BoxDecoration(
+                gradient: headerGradient,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(Icons.sensors, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${data['name']}',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text('Farmer: ${data['farmerName']}',
+                      style: const TextStyle(color: Colors.blueGrey)),
+                ],
+              ),
+            ),
+            // Status pill
+            Container(
+              padding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(active ? '● Active' : '● Inactive',
+                  style: TextStyle(
+                      color: color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold)),
+            ),
+          ]),
+          const Divider(height: 26),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final p in allParts)
+                Chip(
+                  avatar: Icon(partIcons[p], size: 16, color: green),
+                  label: Text('$p', style: const TextStyle(fontSize: 11)),
+                  backgroundColor: const Color(0xffF0F7F3),
+                  side: BorderSide.none,
+                ),
+            ],
           ),
-          TextButton(
-            onPressed: () {
-              device.ref.remove();
-              Navigator.pop(box);
-            },
-            child: const Text('Yes'),
-          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: green, foregroundColor: Colors.white),
+                onPressed: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => AssignForm(device: device),
+                ),
+                icon: const Icon(Icons.person_add, size: 18),
+                label: const Text('Assign'),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              onPressed: () {
+                logActivity('Device deleted', '${data['name']}', tab: 2);
+                device.ref.remove();
+                assignRef.child(device.key!).remove();
+              },
+            ),
+          ]),
         ],
       ),
     );
   }
 
-  // Niche thi upar aavtu form kholo
-  void openForm(BuildContext context, DataSnapshot? device) {
-    showModalBottomSheet(
+  void addDevice(BuildContext context) {
+    String name = '';
+
+    showDialog(
       context: context,
-      isScrollControlled: true, // keyboard aave to form upar jaay
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      builder: (box) => AlertDialog(
+        title: const Text('Add Device'),
+        content: TextField(
+          decoration: const InputDecoration(labelText: 'Device name'),
+          onChanged: (value) => name = value.trim(),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(box), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              if (name.isEmpty) return;
+              devicesRef.push().set({
+                'name': name,
+                'status': 'Inactive', // assign thay tyare Active
+                'farmerName': 'Not assigned',
+                'timestamp': DateTime.now().toIso8601String(),
+              });
+              logActivity('Device added', name, tab: 2);
+              Navigator.pop(box);
+            },
+            child: const Text('Save'),
+          ),
+        ],
       ),
-      builder: (_) => DeviceForm(device: device),
     );
   }
 }
 
-// ================= PART 2 : ADD / EDIT FORM =================
-class DeviceForm extends StatefulWidget {
-  final DataSnapshot? device;
-  const DeviceForm({super.key, this.device});
+// ================= ASSIGN FORM =================
+class AssignForm extends StatefulWidget {
+  final DataSnapshot device;
+  const AssignForm({super.key, required this.device});
 
   @override
-  State<DeviceForm> createState() => _DeviceFormState();
+  State<AssignForm> createState() => _AssignFormState();
 }
 
-class _DeviceFormState extends State<DeviceForm> {
-  final name = TextEditingController();
-  final sn = TextEditingController();
-  bool online = true;
-  String farmerId = '';
+class _AssignFormState extends State<AssignForm> {
   Map<String, String> farmers = {}; // id : naam
+  String? farmerId;
+  String type = 'Permanent';
 
-  // Form khule tyare aa ek vaar chale
   @override
   void initState() {
     super.initState();
-
-    // Edit hoy to juno data box ma bharo
-    if (widget.device != null) {
-      final data = widget.device!.value as Map;
-      name.text = '${data['name']}';
-      sn.text = '${data['sn']}';
-      online = data['status'] == 'Online';
-      farmerId = '${data['farmerId']}';
-    }
-    loadFarmers();
+    final old = widget.device.value as Map;
+    type = '${old['type'] ?? 'Permanent'}';
+    loadFarmers(old['farmerId']?.toString());
   }
 
-  // Assign mate farmers ni yaadi lavo (role 2 = farmer)
-  Future<void> loadFarmers() async {
+  Future<void> loadFarmers(String? oldId) async {
     final users = await FirebaseDatabase.instance.ref('registeration').get();
     if (!mounted) return;
     setState(() {
-      for (final user in users.children) {
-        final data = user.value as Map;
-        if (data['role'].toString() == '2') {
-          farmers[user.key!] = '${data['name']}';
-        }
+      for (final u in users.children) {
+        final data = u.value as Map;
+        if ('${data['role']}' == '2') farmers[u.key!] = '${data['name']}';
       }
+      if (farmers.containsKey(oldId)) farmerId = oldId;
     });
   }
 
   void save() {
-    if (name.text.trim().isEmpty || sn.text.trim().isEmpty) {
-      showDialog(
-        context: context,
-        builder: (_) => const AlertDialog(
-          content: Text('Please enter device name and serial number'),
-        ),
-      );
-      return;
-    }
-
     final data = {
-      'name': name.text.trim(),
-      'sn': sn.text.trim(),
-      'status': online ? 'Online' : 'Offline',
       'farmerId': farmerId,
-      'farmerName': farmers[farmerId] ?? 'Not assigned',
+      'farmerName': farmers[farmerId],
+      'status': 'Active',
+      'type': type,
     };
-
-    if (widget.device == null) {
-      devicesRef.push().set(data); // Add
-    } else {
-      widget.device!.ref.update(data); // Update
-    }
+    widget.device.ref.update(data);
+    // Doc na ASSIGN DEVICE table pramane
+    assignRef.child(widget.device.key!).set({
+      ...data,
+      'deviceId': widget.device.key,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+    logActivity('Device assigned',
+        '${widget.device.child('name').value} - ${farmers[farmerId]}',
+        tab: 2);
     Navigator.pop(context);
-  }
-
-  // Badha box no ek sarkho design
-  InputDecoration boxStyle(String label, IconData icon) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: Icon(icon, color: green),
-      filled: true,
-      fillColor: const Color(0xffF4F8F6),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: 14);
-
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-          20, 24, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+      padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          const CircleAvatar(
-            radius: 32,
-            backgroundColor: green,
-            child: Icon(Icons.sensors, color: Colors.white, size: 34),
-          ),
-          gap,
-          Text(
-            widget.device == null ? 'Add New Device' : 'Update Device',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
-          gap,
-          TextField(
-              controller: name,
-              decoration: boxStyle('Device name', Icons.memory)),
-          gap,
-          TextField(
-              controller: sn,
-              decoration: boxStyle('Serial number', Icons.qr_code)),
-          gap,
-          DropdownButtonFormField<String>(
-            // key badlay etle yaadi aavya pachhi box fari bane
-            key: ValueKey(farmers.length),
-            value: farmers.containsKey(farmerId) ? farmerId : '',
+          const Text('Assign Device',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          DropdownButton<String>(
             isExpanded: true,
-            decoration: boxStyle('Assign to farmer', Icons.person),
+            hint: const Text('Select farmer'),
+            value: farmerId,
             items: [
-              const DropdownMenuItem(value: '', child: Text('Not assigned')),
               for (final f in farmers.entries)
                 DropdownMenuItem(value: f.key, child: Text(f.value)),
             ],
-            onChanged: (value) => farmerId = value!,
+            onChanged: (value) => setState(() => farmerId = value),
           ),
-          gap,
-          SwitchListTile(
-            title: Text(online ? 'Online' : 'Offline'),
-            value: online,
-            activeColor: green,
-            onChanged: (value) => setState(() => online = value),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final t in ['Permanent', 'Temporary'])
+                ChoiceChip(
+                  label: Text(t),
+                  selected: type == t,
+                  onSelected: (_) => setState(() => type = t),
+                ),
+            ],
           ),
-          gap,
+          const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            height: 54,
+            height: 50,
             child: ElevatedButton(
-              onPressed: save,
               style: ElevatedButton.styleFrom(
                 backgroundColor: green,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                    borderRadius: BorderRadius.circular(16)),
               ),
-              child: const Text('SAVE DEVICE'),
+              onPressed: farmerId == null ? null : save,
+              child: const Text('SAVE'),
             ),
           ),
         ],
